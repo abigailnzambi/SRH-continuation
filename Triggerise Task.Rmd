@@ -1,0 +1,461 @@
+---
+title: "Analysis"
+author: "Abigail Nzambi"
+date: "9/18/2021"
+output:
+  html_document:
+    df_print: paged
+    toc: yes
+    toc_depth: '4'
+---
+
+
+
+```{r setup, echo=FALSE, warning=FALSE, message=FALSE, comment=NA}
+knitr::opts_chunk$set(echo = FALSE)
+
+# clear memory
+rm(list  =  ls())
+# Prevent scientific notation
+options(scipen = 99999)
+```
+
+
+```{r,  echo=FALSE, warning=FALSE, message=FALSE, comment=NA}
+# Setting the working directory
+path <- paste("C:/Users/User/Desktop/TRIGGERISE TASK")
+knitr::opts_knit$set(root.dir = normalizePath(path))
+
+
+# Installing packages
+# install.packages("tidyverse")
+# install.packages("dplyr")
+# install.packages("kableExtra")
+# install.packages("knitr")
+# install.packages("ggplot2")
+# install.packages("readxl")
+# install.packages("questionr")
+# install.packages("expss")
+# install.packages("stargazer")
+# install.packages("lubridate")
+
+# Loading packages
+library(tidyverse)
+library(dplyr)
+library(kableExtra)
+library(ggplot2)
+library(readxl)
+library(questionr)
+library(expss)
+library(stargazer)
+library(lubridate)
+```
+
+
+```{r,  echo=FALSE, warning=FALSE, message=FALSE, comment=NA}
+# setting the graph themes
+
+graph_theme<-theme(legend.position = "bottom",
+                  legend.title = element_blank(),
+                  axis.line.y = element_blank(),
+                  axis.line.x = element_line(colour = "black", size=0.5),
+                  legend.text = element_text(family = "Source Sans Pro", size = rel(0.9)),
+                  plot.caption = element_text(family = "Source Sans Pro", size = rel(1.1), 
+                                              vjust = -0.5),
+                  plot.title = element_text(family="Source Sans Pro Semibold", size = rel(1.4), 
+                                            hjust = 0.5),
+                  plot.subtitle = element_text(family="Source Sans Pro Semibold", size = rel(1.3), 
+                                            hjust = 0.5),
+                  axis.text = element_text(family = "Source Sans Pro", size = rel(1.0)),
+                  axis.title = element_text(family = "Source Sans Pro", size = rel(1.0)),
+                  strip.text.x = element_text(family = "Source Sans Pro", size = rel(1.4)),
+                  panel.background = element_rect(fill = NA),
+                 strip.background = element_rect(fill = NA, colour="black"))
+
+```
+
+
+
+```{r,  echo=FALSE, warning=FALSE, message=FALSE, comment=NA}
+# Import the data into R
+# Reading in the data
+rafiki_data <- read_xlsx("C:/Users/User/Downloads/Data Analyst -continuation data (Excel).xlsx", sheet = 1)
+```
+
+```{r}
+# Data Cleaning
+# Deleted the Continued Rafiki Copy that appeaered twice
+
+rafiki_data = subset(rafiki_data, select = -c(`Enrolment type`) )
+
+```
+
+
+
+# Task 2. Develop data visualization graphs using the excel workbook sent
+## 1. Monthly Continuation trends
+```{r,  echo=FALSE, warning=FALSE, message=TRUE, comment=NA}
+
+# I decided to use the `Month, Year of offer_redemption_date`. My assumption is that it shows the monthly continuation trend.
+
+# Then from the `Month, Year of offer_redemption_date` column, I extracted the month, since that's what we are interested in.
+cont_trend <- rafiki_data %>% 
+  select(`Month, Year of offer_redemption_date`, rafiki_id)
+
+cont_trend$Month_ <-month(rafiki_data$`Month, Year of offer_redemption_date`)
+
+# I Renamed the months from numbers to Month names 
+cont_trend <- cont_trend %>% 
+  mutate(Month_name = ifelse(Month_ == 1, "Jan",
+                             ifelse(Month_ == 2, "Feb",
+                                    ifelse(Month_ == 3, "March",
+                                           ifelse(Month_ == 4, "Apr",
+                                                  ifelse(Month_ == 5, "May",
+                                                         ifelse(Month_ == 6, "Jun",
+                                                                ifelse(Month_ == 7, "Jul",
+                                                                       ifelse(Month_ == 8, "Aug",
+                                                                              ifelse(Month_ == 9, "Sep",
+                                                                                     ifelse(Month_ == 10, "Oct",
+                                                                                            ifelse(Month_ == 11, "Nov",
+                                                                                                   ifelse(Month_ == 12, "Dec", NA)))))))))))))
+
+# I factored the months to start from January
+cont_trend <- cont_trend %>% mutate(Month_name = factor(Month_name,
+                                              levels = c("Jan", "Feb", "March", "Apr", "May", "Jun", "Jul", "Aug", "Sep")))
+```
+
+
+```{r,  echo=FALSE, warning=FALSE, message=FALSE, comment=NA}
+
+# To get the monthly trends, I grouped the data by rafiki_id,Month_name, then by Month_name and obtained the count per month
+trend <- cont_trend %>% 
+  group_by(rafiki_id,Month_name) %>%
+  group_by(Month_name) %>% 
+  summarise(Total_count= n())
+
+# Table of the summarized data
+kable_styling(kable(trend,col.names = c("Month", "Total Count")), bootstrap_options=  "striped", full_width  =  F)
+
+# Line graph to show the number trends per month
+ggplot(data=trend, aes(Month_name, y=Total_count, group=1)) +
+  geom_line(color="blue", size=1)+
+  geom_point(color=1, size=1)+
+    ggtitle("Monthly Continuation trends") +
+    graph_theme+
+    ylab("Count") +
+  xlab("Month")
+
+
+```
+
+## 2. Demographic characteristics of continuers
+```{r,  echo=FALSE, warning=FALSE, message=FALSE, comment=NA}
+# For continuity, I used the column Continued Rafiki
+# My assumption is that the rows that have an ID represent a rafiki who continued usage
+
+# Select columns that show the demographics
+demo <- rafiki_data %>% 
+  select(`Girls Offer Redemption Age Bin`, `Continued Rafiki`,rafiki_id, County,`# Girls`, `Marital Status`) %>% 
+  mutate(Continued_rafiki = `Continued Rafiki`,
+         Marital_status = `Marital Status`,
+         Age_bin = `Girls Offer Redemption Age Bin`)
+```
+
+### Age Bin
+```{r,  echo=FALSE, warning=FALSE, message=FALSE, comment=NA}
+# I filtered my data frame for only entries where the Continued Rafiki column is not empty
+# I removed duplicates in the rafiki_id column,since the demographic data is repeated in each occurrence of a rafiki's ID
+# I grouped the data by the Age Bin column, got the count, then computed the percentage by Bin
+Age <- demo %>% 
+  select(Continued_rafiki,rafiki_id, Age_bin) %>% 
+  filter(!is.na(Continued_rafiki)) %>% 
+ filter(!duplicated(rafiki_id))%>% 
+  group_by(Age_bin) %>% 
+  summarise(Count = n()) %>% 
+  mutate(Percentage = Count/sum(Count)*100)
+
+# Summary table
+kable_styling(kable(Age,col.names = c("Age_bin", "Count", "Percentage")), bootstrap_options=  "striped", full_width  =  F)
+
+#Graph
+ggplot(Age, aes(x=Age_bin, y=Percentage) ) +
+    geom_bar(stat = "identity", fill="#0071BC") + labs(title ="Age Distribution",x= " ",y = "Percentage(%)") +
+    graph_theme + geom_text(aes(label =round(Percentage, 2)), family="Source Sans Pro Semibold",vjust =-0.25, size = 3, position = position_dodge(1))+ylim(0,100)
+```
+
+
+### Gender
+```{r,  echo=FALSE, warning=FALSE, message=FALSE, comment=NA}
+# I filtered my data frame for only entries where the Continued Rafiki column is not empty
+# I removed duplicates in the rafiki_id column,since the demographic data is repeated in each occurrence of a rafiki's ID
+# I renamed the Girl column
+# I grouped the data by the gender column, got the count, then computed the percentage by Gender
+
+gender <- demo %>% 
+  select(Continued_rafiki,rafiki_id, `# Girls`) %>% 
+  filter(!is.na(Continued_rafiki)) %>% 
+ filter(!duplicated(rafiki_id))%>% 
+  mutate(gender = ifelse(`# Girls` == 1, "Girl", "Boy")) %>% 
+  group_by(gender) %>% 
+  summarise(Count = n()) %>% 
+  mutate(Percentage = Count/sum(Count)*100)
+
+
+# Summary table
+kable_styling(kable(gender,col.names = c("Gender", "Count", "Percentage")), bootstrap_options=  "striped", full_width  =  F)
+
+# graph
+ggplot(gender, aes(x=gender, y=Percentage) ) +
+    geom_bar(stat = "identity", fill="#0071BC") + labs(title ="Gender Distribution",x= " ",y = "Percentage(%)") +
+    graph_theme + geom_text(aes(label =round(Percentage, 2)), family="Source Sans Pro Semibold",vjust =-0.25, size = 3, position = position_dodge(1))+ylim(0,100)
+```
+
+### Location-County
+```{r,  echo=FALSE, warning=FALSE, message=FALSE, comment=NA}
+# I filtered my data frame for only entries where the Continued Rafiki column is not empty
+# I removed duplicates in the rafiki_id column,since the demographic data is repeated in each occurrence of a rafiki's ID
+# I renamed the Girl column
+# I grouped the data by the County column, got the count, then computed the percentage by County
+
+location <- demo %>% 
+  select(Continued_rafiki,rafiki_id, County) %>% 
+  filter(!is.na(Continued_rafiki)) %>% 
+ filter(!duplicated(rafiki_id))%>% 
+  group_by(County) %>% 
+  summarise(Count = n()) %>% 
+  mutate(Percentage = Count/sum(Count)*100)
+
+# Summary table
+kable_styling(kable(location,col.names = c("County", "Count", "Percentage")), bootstrap_options=  "striped", full_width  =  F)
+
+# graph
+ggplot(location, aes(x=County, y=Percentage) ) +
+    geom_bar(stat = "identity", fill="#0071BC") + labs(title ="Location Distribution",x= " ",y = "Percentage(%)") +
+    graph_theme + geom_text(aes(label =round(Percentage, 2)), family="Source Sans Pro Semibold",hjust =-0.5, size = 3, position = position_dodge(1))+ylim(0,100) + coord_flip()
+```
+
+
+### Marital_status
+```{r,  echo=FALSE, warning=FALSE, message=FALSE, comment=NA}
+# I filtered my data frame for only entries where the Continued Rafiki column is not empty
+# I removed duplicates in the rafiki_id column,since the demographic data is repeated in each occurrence of a rafiki's ID
+# I renamed the Marital status column
+# I grouped the data by the Marital status column, got the count, then computed the percentage by Marital status
+
+marital <- demo %>% 
+  select(Continued_rafiki,rafiki_id, Marital_status) %>% 
+  filter(!is.na(Continued_rafiki)) %>% 
+ filter(!duplicated(rafiki_id))%>% 
+  group_by(Marital_status) %>% 
+  summarise(Count = n()) %>% 
+  mutate(Percentage = Count/sum(Count)*100)
+
+
+kable_styling(kable(marital,col.names = c("Marital status", "Count", "Percentage")), bootstrap_options=  "striped", full_width  =  F)
+
+
+ggplot(marital, aes(x=Marital_status, y=Percentage) ) +
+    geom_bar(stat = "identity", fill="#0071BC") + labs(title ="Marital Status Distribution",x= " ",y = "Percentage(%)") +
+    graph_theme + geom_text(aes(label =round(Percentage, 2)), family="Source Sans Pro Semibold",vjust =-0.25, size = 3, position = position_dodge(1))+ylim(0,100)
+```
+
+
+
+
+## 3. How many Rafikis are switching from STM to LARC show monthly trends.
+```{r,  echo=FALSE, warning=FALSE, message=FALSE, comment=NA}
+
+# I selected the column Girls STM Switched to LARC which shows if a rafiki has switched from STM Switched to LARC or not
+monthly_trend <- rafiki_data %>% 
+  select(`Month, Year of offer_redemption_date`, rafiki_id, `# Girls STM Switched to LARC`) %>% 
+  mutate(Girls_STM_Switched_to_LARC = `# Girls STM Switched to LARC` )
+
+monthly_trend$Month_ <-month(rafiki_data$`Month, Year of offer_redemption_date`)
+
+
+monthly_trend <- monthly_trend %>% 
+  mutate(Month_name = ifelse(Month_ == 1, "Jan",
+                             ifelse(Month_ == 2, "Feb",
+                                    ifelse(Month_ == 3, "March",
+                                           ifelse(Month_ == 4, "Apr",
+                                                  ifelse(Month_ == 5, "May",
+                                                         ifelse(Month_ == 6, "Jun",
+                                                                ifelse(Month_ == 7, "Jul",
+                                                                       ifelse(Month_ == 8, "Aug",
+                                                                              ifelse(Month_ == 9, "Sep",
+                                                                                     ifelse(Month_ == 10, "Oct",
+                                                                                            ifelse(Month_ == 11, "Nov",
+                                                                                                   ifelse(Month_ == 12, "Dec", NA)))))))))))))
+
+
+monthly_trend <- monthly_trend %>% mutate(Month_name = factor(Month_name,
+                                              levels = c("Jan", "Feb", "March", "Apr", "May", "Jun", "Jul", "Aug", "Sep")))
+
+
+# To get the monthly trends, I grouped the data by rafiki_id,Month_name, then by Month_name and obtained the count per month
+# I also filtered the data to remain with entries where Girls_STM_Switched_to_LARC = 1
+STM_to_LARC <- monthly_trend %>% 
+  filter(Girls_STM_Switched_to_LARC != 0) %>% 
+  group_by(rafiki_id,Month_name) %>%
+  group_by(Month_name) %>% 
+  summarise(Total_count= n())
+
+# Summary table
+kable_styling(kable(STM_to_LARC,col.names = c("Month", "Count")), bootstrap_options=  "striped", full_width  =  F)
+
+# Line graph
+ggplot(data=STM_to_LARC, aes(Month_name, y=Total_count, group=1)) +
+  geom_line(color="blue", size=1)+
+  geom_point(color=1, size=1)+
+    ggtitle("Monthly switching trend from STM to LARC") +
+    graph_theme+
+    ylab("Count") +
+  xlab("Month")
+```
+
+
+### 4. Enrollment Type, show monthly trends
+```{r,  echo=FALSE, warning=FALSE, message=FALSE, comment=NA}
+enrol_monthly_trend <- rafiki_data %>% 
+  select(`Month, Year of offer_redemption_date`, rafiki_id, enrolment_type) 
+
+enrol_monthly_trend$Month_ <-month(rafiki_data$`Month, Year of offer_redemption_date`)
+
+
+enrol_monthly_trend <- enrol_monthly_trend %>% 
+  mutate(Month_name = ifelse(Month_ == 1, "Jan",
+                             ifelse(Month_ == 2, "Feb",
+                                    ifelse(Month_ == 3, "March",
+                                           ifelse(Month_ == 4, "Apr",
+                                                  ifelse(Month_ == 5, "May",
+                                                         ifelse(Month_ == 6, "Jun",
+                                                                ifelse(Month_ == 7, "Jul",
+                                                                       ifelse(Month_ == 8, "Aug",
+                                                                              ifelse(Month_ == 9, "Sep",
+                                                                                     ifelse(Month_ == 10, "Oct",
+                                                                                            ifelse(Month_ == 11, "Nov",
+                                                                                                   ifelse(Month_ == 12, "Dec", NA)))))))))))))
+
+
+enrol_monthly_trend <- enrol_monthly_trend %>% mutate(Month_name = factor(Month_name,
+                                              levels = c("Jan", "Feb", "March", "Apr", "May", "Jun", "Jul", "Aug", "Sep")))
+
+
+
+# I grouped the data by rafiki_id,Month_name,enrollment_type, then by Month_name,enrollment_type and obtained the count
+Enrolment_type <- enrol_monthly_trend %>% 
+  group_by(rafiki_id,Month_name,enrolment_type) %>%
+  group_by(Month_name,enrolment_type) %>% 
+  summarise(Total_count= n())
+
+# Summary table
+kable_styling(kable(Enrolment_type,col.names = c("Month name","Enrolment type", "Count")), bootstrap_options=  "striped", full_width  =  F)
+
+
+# I grouped my graph by the enrollment type and colored by enrollment type to get distinct lines for each enrollment type
+ggplot(data=Enrolment_type, aes(Month_name, y=Total_count, group=enrolment_type, color=enrolment_type)) +
+  geom_line( size=1)+
+  geom_point(color=1, size=1)+
+    ggtitle("Enrollment Type, show monthly trends") +
+    graph_theme+
+    ylab("Count") +
+  xlab("Month")
+```
+
+## 5. Dis-continuers characteristics. (Demographics)
+### Age Bin
+```{r,  echo=FALSE, warning=FALSE, message=FALSE, comment=NA}
+# I filtered my data frame for only entries where the Continued Rafiki column is empty
+# I removed duplicates in the rafiki_id column,since the demographic data is repeated in each occurrence of a rafiki's ID
+# I grouped the data by the Age Bin column, got the count, then computed the percentage by Bin
+
+Age <- demo %>% 
+  select(Continued_rafiki,rafiki_id, Age_bin) %>% 
+  filter(is.na(Continued_rafiki)) %>% 
+ filter(!duplicated(rafiki_id))%>% 
+  group_by(Age_bin) %>% 
+  summarise(Count = n()) %>% 
+  mutate(Percentage = Count/sum(Count)*100)
+
+
+kable_styling(kable(Age,col.names = c("Age_bin", "Count", "Percentage")), bootstrap_options=  "striped", full_width  =  F)
+
+
+ggplot(Age, aes(x=Age_bin, y=Percentage) ) +
+    geom_bar(stat = "identity", fill="#0071BC") + labs(title ="Age Distribution",x= " ",y = "Percentage(%)") +
+    graph_theme + geom_text(aes(label =round(Percentage, 2)), family="Source Sans Pro Semibold",vjust =-0.25, size = 3, position = position_dodge(1))+ylim(0,100)
+```
+
+### Gender
+```{r,  echo=FALSE, warning=FALSE, message=FALSE, comment=NA}
+# I filtered my data frame for only entries where the Continued Rafiki column is empty
+# I removed duplicates in the rafiki_id column,since the demographic data is repeated in each occurrence of a rafiki's ID
+# I renamed the Girl column
+# I grouped the data by the gender column, got the count, then computed the percentage by Gender
+
+gender <- demo %>% 
+  select(Continued_rafiki,rafiki_id, `# Girls`) %>% 
+  filter(is.na(Continued_rafiki)) %>% 
+ filter(!duplicated(rafiki_id))%>% 
+  mutate(gender = ifelse(`# Girls` == 1, "Girl", "Boy")) %>% 
+  group_by(gender) %>% 
+  summarise(Count = n()) %>% 
+  mutate(Percentage = Count/sum(Count)*100)
+
+
+kable_styling(kable(gender,col.names = c("Gender", "Count", "Percentage")), bootstrap_options=  "striped", full_width  =  F)
+
+
+ggplot(gender, aes(x=gender, y=Percentage) ) +
+    geom_bar(stat = "identity", fill="#0071BC") + labs(title ="Gender Distribution",x= " ",y = "Percentage(%)") +
+    graph_theme + geom_text(aes(label =round(Percentage, 2)), family="Source Sans Pro Semibold",vjust =-0.25, size = 3, position = position_dodge(1))+ylim(0,100)
+```
+
+### Location-County
+```{r,  echo=FALSE, warning=FALSE, message=FALSE, comment=NA}
+# I filtered my data frame for only entries where the Continued Rafiki column is empty
+# I removed duplicates in the rafiki_id column,since the demographic data is repeated in each occurrence of a rafiki's ID
+# I renamed the Girl column
+# I grouped the data by the County column, got the count, then computed the percentage by County
+
+location <- demo %>% 
+  select(Continued_rafiki,rafiki_id, County) %>% 
+  filter(is.na(Continued_rafiki)) %>% 
+ filter(!duplicated(rafiki_id))%>% 
+  group_by(County) %>% 
+  summarise(Count = n()) %>% 
+  mutate(Percentage = Count/sum(Count)*100)
+
+
+kable_styling(kable(location,col.names = c("County", "Count", "Percentage")), bootstrap_options=  "striped", full_width  =  F)
+
+
+ggplot(location, aes(x=County, y=Percentage) ) +
+    geom_bar(stat = "identity", fill="#0071BC") + labs(title ="Location Distribution",x= " ",y = "Percentage(%)") +
+    graph_theme + geom_text(aes(label =round(Percentage, 2)), family="Source Sans Pro Semibold",hjust =-0.5, size = 3, position = position_dodge(1))+ylim(0,100) + coord_flip()
+```
+
+
+### Marital_status
+```{r,  echo=FALSE, warning=FALSE, message=FALSE, comment=NA}
+# I filtered my data frame for only entries where the Continued Rafiki column is not empty
+# I removed duplicates in the rafiki_id column,since the demographic data is repeated in each occurrence of a rafiki's ID
+# I grouped the data by the marital column, got the count, then computed the percentage by marital status
+
+marital <- demo %>% 
+  select(Continued_rafiki,rafiki_id, Marital_status) %>% 
+  filter(is.na(Continued_rafiki)) %>% 
+  filter(!duplicated(rafiki_id))%>% 
+  filter(!is.na(Marital_status)) %>% 
+  group_by(Marital_status) %>% 
+  summarise(Count = n()) %>% 
+  mutate(Percentage = Count/sum(Count)*100)
+
+
+kable_styling(kable(marital,col.names = c("Marital status", "Count", "Percentage")), bootstrap_options=  "striped", full_width  =  F)
+
+
+ggplot(marital, aes(x=Marital_status, y=Percentage) ) +
+    geom_bar(stat = "identity", fill="#0071BC") + labs(title ="Marital Status Distribution",x= " ",y = "Percentage(%)") +
+    graph_theme + geom_text(aes(label =round(Percentage, 2)), family="Source Sans Pro Semibold",vjust =-0.25, size = 3, position = position_dodge(1))+ylim(0,100)
+```
